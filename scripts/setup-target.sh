@@ -5,7 +5,10 @@
 # Installs Temps on the target with the official installer exactly as a user
 # would (quick mode, every prompt at its default), optionally replaces the
 # binary with TEMPS_BINARY, then builds app/ on the host and deploys it as a
-# project through Temps' API.
+# project through Temps' API, from a registry bound to 127.0.0.1:5000 (Temps
+# pulls an image reference like any other; the API does not deploy an image
+# that only exists in the local Docker daemon). Also opens ports 80 and 443 to
+# the load generator in the host firewall, which the Vultr image closes.
 . "$(dirname "$0")/lib.sh"
 
 ip=$(host_ip target)
@@ -32,7 +35,10 @@ push target "$ROOT/scripts/sampler.py" /root/bench/sampler.py
 
 log "building the app image and deploying it as project 'bench'"
 on target 'set -e
-  docker build -q -t bench-backend:1 /root/bench/app >/dev/null
+  docker build -q -t localhost:5000/bench-app:1 /root/bench/app >/dev/null
+  docker inspect bench-registry >/dev/null 2>&1 || docker run -d --name bench-registry --restart unless-stopped -p 127.0.0.1:5000:5000 registry:2.8.3 >/dev/null
+  for _ in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:5000/v2/ && break; sleep 1; done
+  docker push -q localhost:5000/bench-app:1 >/dev/null
   S=/root/.temps/.wizard-state
   API=http://127.0.0.1:$(cat $S/console_port)/api
   AUTH="Authorization: Bearer $(cat $S/api_key)"
@@ -45,7 +51,10 @@ on target 'set -e
   fi
   eid=$(curl -fsS -H "$AUTH" $API/projects/$pid/environments | python3 -c "import json,sys; print([e[\"id\"] for e in json.load(sys.stdin) if e[\"name\"]==\"production\"][0])")
   curl -fsS -o /dev/null -H "$AUTH" -H "Content-Type: application/json" -X POST \
-    $API/projects/$pid/environments/$eid/deploy/image -d "{\"image_ref\":\"bench-backend:1\",\"claim_local\":true}"'
+    $API/projects/$pid/environments/$eid/deploy/image -d "{\"image_ref\":\"localhost:5000/bench-app:1\"}"'
+
+lg=$(host_ip loadgen)
+on target "if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then ufw allow proto tcp from $lg to any port 80,443 >/dev/null; fi"
 
 host=$(app_host)
 on target "for i in \$(seq 1 120); do c=\$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: $host' http://127.0.0.1/); [ \"\$c\" = 200 ] && exit 0; sleep 5; done; echo 'app never answered 200 through Temps' >&2; exit 1"
