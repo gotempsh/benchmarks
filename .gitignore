@@ -1,3 +1,4 @@
 .state/
 bench.env
 __pycache__/
+.state-compare/

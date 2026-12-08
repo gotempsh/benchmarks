@@ -12,6 +12,13 @@ and deletes the machines. Every number published here came from these
 scripts, and the raw data is committed next to it, so you can check it or run
 it again yourself.
 
+## Comparing platforms
+
+[`compare/`](compare/README.md) installs Temps, Coolify and Dokploy on their own
+servers with their official installers, deploys the same image on each and
+measures them under the same load: `VULTR_API_KEY=... compare/all.sh`.
+The rest of this page is about the Temps-only suite.
+
 ## What is measured
 
 Two machines of the same size in the same region:
@@ -91,7 +98,7 @@ export VULTR_API_KEY=...
 ./bench.sh all                        # about 1 hour, results under results/<date>/
 ```
 
-`all` provisions two `vhp-4c-8gb-amd` instances (4 dedicated vCPU, 8 GB) in
+`all` provisions two `vhp-4c-8gb-amd` instances (4 shared vCPU, 8 GB) in
 `ams`, runs the four configurations and deletes the instances and the SSH key
 it created, even if a step fails. Set `KEEP=1` to keep the machines. Check
 Vultr's pricing for the current hourly cost of two instances.
