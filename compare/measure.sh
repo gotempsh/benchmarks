@@ -41,6 +41,18 @@ log "$role${build:+ ($build)}: proxy restarted, app answers; 60 s idle"
 sleep 60
 
 units=$(platform_units "$role")
+
+# A restart of the proxy or of the Docker engine during a test (a package
+# update, a crash) invalidates it: refused connections, a proxy with no memory.
+# Note both before the first test and compare after every test; abort on a change.
+case "$role" in
+  temps) pidcmd='systemctl show -p MainPID --value temps' ;;
+  *) pidcmd='pgrep -o -x traefik' ;;
+esac
+guard() {
+  on "$role" "pid=\$($pidcmd); echo \"\$(awk '{print \$22}' /proc/\$pid/stat) \$(systemctl show -p InvocationID --value docker.service) \$(systemctl show -p InvocationID --value containerd.service)\""
+}
+guard0=$(guard)
 on "$role" "python3 /root/bench/platform_mem.py $units" > "$out/idle.json"
 
 proxy=$(proxy_selector "$role")
@@ -71,6 +83,7 @@ test_run() { # <name> <duration s> <accept-encoding> <oha args...>
   fi
   on loadgen "ulimit -n 1048576; oha -z ${dur}s -c 1000 $* -w -t 20s --no-tui --output-format json -H 'Accept-Encoding: $ae' -H 'Host: $host' http://$ip/" > "$out/$name.oha.json" 2>/dev/null
   wait $s1 $s2 ${s3:+$s3}
+  [[ "$(guard)" == "$guard0" ]] || die "$role: the proxy or the Docker engine restarted during $name: this round is invalid (see the host's journal)"
   python3 "$HERE/summarize.py" --one "$out" "$name" >&2
   sleep 10
 }

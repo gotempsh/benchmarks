@@ -18,6 +18,7 @@ if [[ "${KEEP:-0}" != 1 ]]; then
   trap 'exit 130' INT TERM
 fi
 "$HERE/provision.sh"
+"$HERE/prepare-hosts.sh"
 "$ROOT/scripts/setup-loadgen.sh"
 push loadgen "$HERE/idle_conns.py" /root/bench/idle_conns.py
 pids=()

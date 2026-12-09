@@ -42,6 +42,12 @@ delay, 4 workers. It is built once and given to every host through a registry
 bound to `127.0.0.1:5000`. Each platform's admin account is created right after
 the install with a password generated on the server, kept in a root-only file.
 
+The scripts also settle the operating system first: a fresh Vultr Ubuntu image
+applies pending security updates by itself some minutes after boot, which
+restarts Docker and any service on port 80 in the middle of a test. Updates are
+taken up front on all four hosts and the automatic apt jobs are switched off.
+A restart of the proxy or of the Docker engine during a test aborts the run.
+
 Two changes are needed beyond the installers, and the scripts make both:
 
 - the Vultr image's firewall allows SSH only, so ports 80 and 443 are opened to

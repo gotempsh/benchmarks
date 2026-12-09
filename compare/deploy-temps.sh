@@ -12,7 +12,7 @@ on temps 'set -e
   API=http://127.0.0.1:$(cat $S/console_port)/api
   AUTH="Authorization: Bearer $(cat $S/api_key)"
   for _ in $(seq 1 60); do curl -fsS -o /dev/null -H "$AUTH" $API/projects && break; sleep 2; done
-  pid=$(curl -fsS -H "$AUTH" $API/projects/by-slug/bench 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[\"id\"])" || true)
+  pid=$(curl -fsS -H "$AUTH" $API/projects/by-slug/bench 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[\"id\"])" 2>/dev/null || true)
   if [ -z "$pid" ]; then
     pid=$(curl -fsS -H "$AUTH" -H "Content-Type: application/json" -X POST $API/projects \
       -d "{\"name\":\"bench\",\"directory\":\".\",\"main_branch\":\"main\",\"preset\":\"dockerfile\",\"source_type\":\"docker_image\",\"automatic_deploy\":false,\"storage_service_ids\":[]}" \
